@@ -12,28 +12,28 @@ export default function LandingPage() {
       </div>
 
       {/* Navbar */}
-      <header className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20">
+      <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/20">
             T
           </div>
-          <span className="text-xl font-bold tracking-tight">
+          <span className="text-lg sm:text-xl font-bold tracking-tight">
             Tr<span className="text-emerald-400">AI</span>de.Online
           </span>
         </div>
 
-        <nav className="flex items-center gap-4">
+        <nav className="flex items-center gap-2 sm:gap-4">
           <a
             href={ADMIN_URL}
-            className="rounded-lg border border-slate-700 bg-[#0E1525] px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-slate-500 hover:bg-[#131C31]"
+            className="rounded-lg border border-slate-700 bg-[#0E1525] px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-medium text-slate-200 transition hover:border-slate-500 hover:bg-[#131C31]"
           >
-            Admin / Broker Portal
+            Admin Portal
           </a>
           <Link
             href="/login"
-            className="flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
+            className="flex items-center gap-1.5 sm:gap-2 rounded-lg bg-emerald-500 px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
           >
-            Launch Trader Terminal <ArrowRight className="h-4 w-4" />
+            Terminal <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           </Link>
         </nav>
       </header>

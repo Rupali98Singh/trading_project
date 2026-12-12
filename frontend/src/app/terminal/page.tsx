@@ -333,7 +333,7 @@ export default function TraderTerminalPage() {
   const pendingOrders = orders.filter((o) => o.status === 'ACKNOWLEDGED');
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#070B14] text-slate-100">
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-[#070B14] text-slate-100">
       {/* Top Account & Status Bar */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-[#0E1525] px-4 py-2.5">
         <div className="flex items-center gap-3">
@@ -535,7 +535,7 @@ export default function TraderTerminalPage() {
           </div>
 
           {/* Chart Canvas */}
-          <div className={`${mobileView === 'chart' ? 'flex-1' : 'hidden'} lg:block lg:flex-none lg:h-[52%] min-h-[260px] border-b border-slate-800 bg-[#090E1A]`}>
+          <div className={`${mobileView === 'chart' ? 'flex-1' : 'hidden'} lg:block lg:flex-none lg:h-[52%] min-h-[240px] border-b border-slate-800 bg-[#090E1A]`}>
             <CandlestickChart
               symbol={selectedInst?.symbol ?? 'EUR/USD'}
               candles={candles}
@@ -545,6 +545,34 @@ export default function TraderTerminalPage() {
               showSma={showSma}
             />
           </div>
+
+          {/* Mobile Quick Trade Bar under Chart */}
+          {mobileView === 'chart' && (
+            <div className="grid grid-cols-2 gap-2 border-b border-slate-800 bg-[#0E1525] p-2.5 lg:hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  setSide('SELL');
+                  setMobileView('order');
+                }}
+                className="rounded-lg border border-rose-500/40 bg-rose-500/15 py-2 text-center"
+              >
+                <div className="text-[10px] font-bold text-rose-300">SELL</div>
+                <div className="font-mono text-sm font-bold text-white tabular-nums">{selectedInst?.quote?.bid ?? '—'}</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSide('BUY');
+                  setMobileView('order');
+                }}
+                className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 py-2 text-center"
+              >
+                <div className="text-[10px] font-bold text-emerald-300">BUY</div>
+                <div className="font-mono text-sm font-bold text-white tabular-nums">{selectedInst?.quote?.ask ?? '—'}</div>
+              </button>
+            </div>
+          )}
 
           {/* Bottom Blotter */}
           <div className={`${mobileView === 'blotter' ? 'flex' : 'hidden'} lg:flex flex-1 flex-col overflow-hidden bg-[#0B111E]`}>
@@ -579,7 +607,7 @@ export default function TraderTerminalPage() {
 
             <div className="flex-1 overflow-auto p-3">
               {activeTab === 'positions' && (
-                <table className="w-full text-left text-xs tabular-nums">
+                <table className="w-full min-w-[560px] text-left text-xs tabular-nums">
                   <thead className="text-[11px] uppercase text-slate-500 border-b border-slate-800">
                     <tr>
                       <th className="pb-2">Symbol</th>
@@ -627,7 +655,7 @@ export default function TraderTerminalPage() {
               )}
 
               {activeTab === 'pending' && (
-                <table className="w-full text-left text-xs tabular-nums">
+                <table className="w-full min-w-[560px] text-left text-xs tabular-nums">
                   <thead className="text-[11px] uppercase text-slate-500 border-b border-slate-800">
                     <tr>
                       <th className="pb-2">Symbol</th>
@@ -667,7 +695,7 @@ export default function TraderTerminalPage() {
               )}
 
               {activeTab === 'orders' && (
-                <table className="w-full text-left text-xs tabular-nums">
+                <table className="w-full min-w-[560px] text-left text-xs tabular-nums">
                   <thead className="text-[11px] uppercase text-slate-500 border-b border-slate-800">
                     <tr>
                       <th className="pb-2">Symbol</th>
@@ -716,7 +744,7 @@ export default function TraderTerminalPage() {
                         <span className="font-mono text-[10px] text-slate-500">{j.postedAt}</span>
                       </div>
                       <div className="mt-0.5 text-slate-300">{j.description}</div>
-                      <div className="mt-1.5 grid grid-cols-2 gap-2 font-mono text-[11px] text-slate-400">
+                      <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px] text-slate-400">
                         {j.lines.map((l, idx) => (
                           <div key={idx} className="flex justify-between rounded bg-[#131C31] px-2 py-1">
                             <span>{l.ledgerAccountId}</span>

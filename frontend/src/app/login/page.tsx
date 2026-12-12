@@ -40,8 +40,8 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#070B14] px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0E1525] p-8 shadow-2xl">
+    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#070B14] px-4 py-6">
+      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0E1525] p-5 sm:p-8 shadow-2xl">
         <div className="mb-6 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 font-bold">
@@ -60,7 +60,7 @@ export default function LoginPage() {
         <p className="mt-1 text-sm text-slate-400">Tenant-isolated simulated demo workspace.</p>
 
         {/* Quick Demo Presets */}
-        <div className="mt-5 grid grid-cols-2 gap-2">
+        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2">
           {DEMO_PRESETS.map((p) => (
             <button
               key={p.email}
