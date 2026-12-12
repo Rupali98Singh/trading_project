@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { Activity, ShieldCheck, Cpu, Layers, ArrowRight, Globe, Lock } from 'lucide-react';
 
+const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3001/login';
+
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-[#070B14] text-slate-100">
@@ -22,7 +24,7 @@ export default function LandingPage() {
 
         <nav className="flex items-center gap-4">
           <a
-            href="http://localhost:3001/login"
+            href={ADMIN_URL}
             className="rounded-lg border border-slate-700 bg-[#0E1525] px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-slate-500 hover:bg-[#131C31]"
           >
             Admin / Broker Portal
@@ -63,7 +65,7 @@ export default function LandingPage() {
               Open Trader Terminal <ArrowRight className="h-4 w-4" />
             </Link>
             <a
-              href="http://localhost:3001/login"
+              href={ADMIN_URL}
               className="flex items-center gap-2 rounded-xl border border-slate-700 bg-[#0E1525] px-6 py-3.5 text-sm font-semibold text-slate-200 transition hover:border-cyan-500/50 hover:text-cyan-300"
             >
               Open Broker & Risk Admin

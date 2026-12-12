@@ -129,7 +129,7 @@ export default function LoginPage() {
 
         <div className="mt-6 border-t border-slate-800 pt-4 text-center text-xs text-slate-500">
           Looking for Broker, Dealer, Risk, or Super Admin?{' '}
-          <a href="http://localhost:3001/login" className="text-cyan-400 hover:underline">
+          <a href={process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3001/login'} className="text-cyan-400 hover:underline">
             Go to Admin Panel
           </a>
         </div>
