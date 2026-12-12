@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Next.js build artifacts
+.next/
+**/.next/
+out/
+
+# TypeScript build artifacts
+dist/
+**/dist/
+*.tsbuildinfo
+
+# Rust build artifacts
+target/
+**/target/
+
+# Environment & local secrets
+.env
+.env.local
+.env.*.local
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
