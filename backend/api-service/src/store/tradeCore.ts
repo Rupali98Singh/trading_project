@@ -309,6 +309,8 @@ export class TradeCoreEngine {
       side: 'SELL',
       orderType: 'MARKET',
       volume: '0.20',
+      stopLoss: '2660.00',
+      takeProfit: '2620.00',
       idempotencyKey: 'seed_ord_2',
     });
     this.submitOrder({
@@ -324,14 +326,104 @@ export class TradeCoreEngine {
     });
     this.submitOrder({
       tenantId: 'tenant_alpha',
+      actorId: 'usr_alpha_trader',
+      accountId: 'acct_alpha_demo_1',
+      instrumentId: 'inst_nas100',
+      side: 'BUY',
+      orderType: 'STOP',
+      volume: '0.5',
+      stopPrice: '20550.0',
+      idempotencyKey: 'seed_ord_3b',
+    });
+    // Closed trade on acct_alpha_demo_1 for realized P&L + ledger history
+    const alphaClosed = this.submitOrder({
+      tenantId: 'tenant_alpha',
+      actorId: 'usr_alpha_trader',
+      accountId: 'acct_alpha_demo_1',
+      instrumentId: 'inst_gbpusd',
+      side: 'BUY',
+      orderType: 'MARKET',
+      volume: '0.25',
+      idempotencyKey: 'seed_ord_3c',
+    });
+    if (alphaClosed.position) {
+      this.closePosition('tenant_alpha', 'usr_alpha_trader', alphaClosed.position.id);
+    }
+
+    // Rohit Sharma (acct_alpha_demo_2)
+    this.submitOrder({
+      tenantId: 'tenant_alpha',
       actorId: 'usr_alpha_trader_2',
       accountId: 'acct_alpha_demo_2',
       instrumentId: 'inst_usdjpy',
       side: 'BUY',
       orderType: 'MARKET',
       volume: '0.10',
+      stopLoss: '150.500',
+      takeProfit: '152.500',
       idempotencyKey: 'seed_ord_4',
     });
+    this.submitOrder({
+      tenantId: 'tenant_alpha',
+      actorId: 'usr_alpha_trader_2',
+      accountId: 'acct_alpha_demo_2',
+      instrumentId: 'inst_eurusd',
+      side: 'SELL',
+      orderType: 'LIMIT',
+      volume: '0.20',
+      limitPrice: '1.08900',
+      idempotencyKey: 'seed_ord_4b',
+    });
+    const rohitClosed = this.submitOrder({
+      tenantId: 'tenant_alpha',
+      actorId: 'usr_alpha_trader_2',
+      accountId: 'acct_alpha_demo_2',
+      instrumentId: 'inst_eurusd',
+      side: 'BUY',
+      orderType: 'MARKET',
+      volume: '0.15',
+      idempotencyKey: 'seed_ord_4c',
+    });
+    if (rohitClosed.position) {
+      this.closePosition('tenant_alpha', 'usr_alpha_trader_2', rohitClosed.position.id);
+    }
+
+    // Priya Nair (acct_alpha_demo_3)
+    this.submitOrder({
+      tenantId: 'tenant_alpha',
+      actorId: 'usr_alpha_trader_3',
+      accountId: 'acct_alpha_demo_3',
+      instrumentId: 'inst_xauusd',
+      side: 'BUY',
+      orderType: 'MARKET',
+      volume: '0.15',
+      stopLoss: '2630.00',
+      takeProfit: '2675.00',
+      idempotencyKey: 'seed_ord_priya_1',
+    });
+    this.submitOrder({
+      tenantId: 'tenant_alpha',
+      actorId: 'usr_alpha_trader_3',
+      accountId: 'acct_alpha_demo_3',
+      instrumentId: 'inst_wti',
+      side: 'SELL',
+      orderType: 'MARKET',
+      volume: '0.20',
+      idempotencyKey: 'seed_ord_priya_2',
+    });
+    this.submitOrder({
+      tenantId: 'tenant_alpha',
+      actorId: 'usr_alpha_trader_3',
+      accountId: 'acct_alpha_demo_3',
+      instrumentId: 'inst_xagusd',
+      side: 'BUY',
+      orderType: 'LIMIT',
+      volume: '0.10',
+      limitPrice: '30.850',
+      idempotencyKey: 'seed_ord_priya_3',
+    });
+
+    // Sofia Lindqvist (acct_prime_demo_1)
     this.submitOrder({
       tenantId: 'tenant_prime',
       actorId: 'usr_prime_trader',
@@ -340,9 +432,47 @@ export class TradeCoreEngine {
       side: 'BUY',
       orderType: 'MARKET',
       volume: '1.0',
+      stopLoss: '42500.0',
+      takeProfit: '43200.0',
       idempotencyKey: 'seed_ord_5',
     });
-    // Trigger one sample rejected order so Dealer Exception Queue is populated
+    this.submitOrder({
+      tenantId: 'tenant_prime',
+      actorId: 'usr_prime_trader',
+      accountId: 'acct_prime_demo_1',
+      instrumentId: 'inst_eurusd',
+      side: 'SELL',
+      orderType: 'LIMIT',
+      volume: '0.25',
+      limitPrice: '1.09100',
+      idempotencyKey: 'seed_ord_5b',
+    });
+
+    // Vikram Mehta (acct_prime_demo_2)
+    this.submitOrder({
+      tenantId: 'tenant_prime',
+      actorId: 'usr_prime_trader_2',
+      accountId: 'acct_prime_demo_2',
+      instrumentId: 'inst_nas100',
+      side: 'BUY',
+      orderType: 'MARKET',
+      volume: '1.5',
+      stopLoss: '20200.0',
+      takeProfit: '20750.0',
+      idempotencyKey: 'seed_ord_vik_1',
+    });
+    this.submitOrder({
+      tenantId: 'tenant_prime',
+      actorId: 'usr_prime_trader_2',
+      accountId: 'acct_prime_demo_2',
+      instrumentId: 'inst_wti',
+      side: 'BUY',
+      orderType: 'MARKET',
+      volume: '0.30',
+      idempotencyKey: 'seed_ord_vik_2',
+    });
+
+    // Trigger sample rejected orders so Dealer Exception Queue is populated
     try {
       this.submitOrder({
         tenantId: 'tenant_alpha',
@@ -357,10 +487,48 @@ export class TradeCoreEngine {
     } catch {
       // Expected rejection for dealer exception queue
     }
+    try {
+      this.submitOrder({
+        tenantId: 'tenant_prime',
+        actorId: 'usr_prime_trader',
+        accountId: 'acct_prime_demo_1',
+        instrumentId: 'inst_eurusd',
+        side: 'BUY',
+        orderType: 'MARKET',
+        volume: '20.00',
+        idempotencyKey: 'seed_ord_rej_2',
+      });
+    } catch {
+      // Expected rejection for Prime dealer queue
+    }
+
+    this.dealerExceptions.push(
+      {
+        id: 'exc_seed_recon_1',
+        tenantId: 'tenant_alpha',
+        type: 'RECONCILIATION_MISMATCH',
+        message: 'Mock LP drop-copy sequence delta #402 (0.00001 price rounding)',
+        status: 'OPEN',
+        createdAt: now,
+      },
+      {
+        id: 'exc_seed_stale_1',
+        tenantId: 'tenant_alpha',
+        type: 'STALE_PRICE',
+        message: 'Transient feed delay > 15000ms on XAG/USD recovered automatically',
+        status: 'RESOLVED',
+        resolutionReason: 'Feed recovered within 2s; verified quote freshness',
+        resolvedBy: 'usr_alpha_dealer',
+        createdAt: now,
+      }
+    );
 
     this.recordAudit('tenant_alpha', 'usr_alpha_admin', 'BROKER_CONFIG_INITIALIZED', 'broker_config', 'tenant_alpha', 'Initial Alpha FX demo setup');
     this.recordAudit('tenant_alpha', 'usr_alpha_risk', 'RISK_PROFILE_VERIFIED', 'risk_profile', 'risk_alpha', 'Max order volume 25 lots verified');
+    this.recordAudit('tenant_alpha', 'usr_alpha_admin', 'DEMO_ACCOUNT_FUNDED', 'trading_account', 'acct_alpha_demo_1', 'Double-entry $100,000 demo funding posted');
+    this.recordAudit('tenant_prime', 'usr_prime_admin', 'BROKER_CONFIG_INITIALIZED', 'broker_config', 'tenant_prime', 'Prime CFD Markets demo setup');
     this.recordAudit('tenant_platform', 'usr_super', 'CONNECTOR_SANDBOX_CERTIFIED', 'connector', 'conn_mock_lp', 'Sandbox FIX/REST mock adapter certified');
+    this.recordAudit('tenant_platform', 'usr_super', 'TENANT_ISOLATION_VERIFIED', 'tenant', 'tenant_alpha', 'Row-level security & JWT tenant scope active');
   }
 
   private createSeedAccount(
