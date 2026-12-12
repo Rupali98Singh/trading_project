@@ -99,6 +99,7 @@ export default function AdminDashboardPage() {
     else if (u.role === 'DEALER') setSection('dealer');
     else if (u.role === 'RISK_MANAGER') setSection('risk');
     else if (u.role === 'PARTNER') setSection('partner');
+    else if (u.role === 'AUDITOR') setSection('audit');
     else setSection('broker');
     loadForRole(u.role);
   }, [router, loadForRole]);
@@ -185,11 +186,11 @@ export default function AdminDashboardPage() {
   const navItems: Array<{ id: SectionId; label: string; icon: typeof Building2; roles: string[] }> = [
     { id: 'tenants', label: 'Tenant Provisioning', icon: Building2, roles: ['SUPER_ADMIN'] },
     { id: 'connectors', label: 'Connector Control Plane', icon: Cpu, roles: ['SUPER_ADMIN', 'BROKER_ADMIN'] },
-    { id: 'broker', label: 'Broker Config & Symbols', icon: Sliders, roles: ['BROKER_ADMIN', 'SUPER_ADMIN'] },
-    { id: 'accounts', label: 'Users & Demo Accounts', icon: Users, roles: ['BROKER_ADMIN', 'SUPER_ADMIN'] },
+    { id: 'broker', label: 'Broker Config & Symbols', icon: Sliders, roles: ['BROKER_ADMIN'] },
+    { id: 'accounts', label: 'Users & Demo Accounts', icon: Users, roles: ['BROKER_ADMIN'] },
     { id: 'dealer', label: 'Dealer Blotter & Queue', icon: Activity, roles: ['DEALER', 'BROKER_ADMIN', 'RISK_MANAGER', 'SUPER_ADMIN'] },
     { id: 'risk', label: 'Risk & Kill Switches', icon: ShieldAlert, roles: ['RISK_MANAGER', 'BROKER_ADMIN', 'SUPER_ADMIN'] },
-    { id: 'partner', label: 'IB / Partner Portal', icon: CheckCircle2, roles: ['PARTNER', 'BROKER_ADMIN', 'SUPER_ADMIN'] },
+    { id: 'partner', label: 'IB / Partner Portal', icon: CheckCircle2, roles: ['PARTNER'] },
     { id: 'audit', label: 'Immutable Audit Trail', icon: FileText, roles: ['BROKER_ADMIN', 'SUPER_ADMIN', 'RISK_MANAGER', 'AUDITOR'] },
   ];
 
