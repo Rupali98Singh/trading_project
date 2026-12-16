@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: traide-api-service
+    runtime: node
+    rootDir: backend/api-service
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: API_SERVICE_PORT
+        value: "4000"
+      - key: EXECUTION_MODE
+        value: DEMO
+      - key: MARKET_DATA_MODE
+        value: SIMULATED

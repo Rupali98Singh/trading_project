@@ -23,7 +23,8 @@ export type OrderStatus =
   | 'EXPIRED';
 
 export type Side = 'BUY' | 'SELL';
-export type OrderType = 'MARKET' | 'LIMIT' | 'STOP';
+export type OrderType = 'MARKET' | 'LIMIT' | 'STOP' | 'STOP_LIMIT';
+export type TimeInForce = 'GTC' | 'IOC' | 'FOK' | 'DAY';
 export type PriceSourceType = 'EXECUTABLE' | 'INDICATIVE' | 'REFERENCE' | 'HISTORICAL';
 
 export interface Tenant {
@@ -141,6 +142,8 @@ export interface Order {
   stopPrice?: string;
   stopLoss?: string;
   takeProfit?: string;
+  timeInForce?: TimeInForce;
+  maxSlippagePoints?: number;
   avgFillPrice?: string;
   status: OrderStatus;
   rejectionCode?: string;
@@ -266,4 +269,34 @@ export interface AuditEvent {
   correlationId: string;
   metadata: Record<string, unknown>;
   occurredAt: string;
+}
+
+export interface SessionRecord {
+  id: string;
+  userId: string;
+  tenantId: string;
+  deviceName: string;
+  platform: string;
+  ipAddress: string;
+  refreshTokenId: string;
+  createdAt: string;
+  lastSeenAt: string;
+  revokedAt?: string;
+}
+
+export interface PushDeviceToken {
+  id: string;
+  userId: string;
+  tenantId: string;
+  token: string;
+  platform: 'ios' | 'android' | 'desktop' | 'web';
+  createdAt: string;
+}
+
+export interface WsEventEnvelope {
+  type: string;
+  seq: number;
+  ts: string;
+  tenantId: string;
+  data: unknown;
 }

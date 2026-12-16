@@ -10,6 +10,7 @@ export interface AuthContext {
   tenantId: string;
   role: Role;
   email: string;
+  sessionId?: string;
 }
 
 declare global {
@@ -39,6 +40,44 @@ export function verifyToken(token: string): AuthContext {
     issuer: process.env.JWT_ISSUER || 'https://api.traide.online',
     audience: process.env.JWT_AUDIENCE || 'traide-platform',
   }) as AuthContext;
+}
+
+export function signRefreshToken(ctx: AuthContext & { tokenId: string; sessionId: string }): string {
+  return jwt.sign({ ...ctx, kind: 'refresh' }, JWT_SECRET, {
+    expiresIn: '14d',
+    issuer: process.env.JWT_ISSUER || 'https://api.traide.online',
+    audience: process.env.JWT_AUDIENCE || 'traide-platform',
+  });
+}
+
+export function verifyRefreshToken(token: string): AuthContext & { tokenId: string; sessionId: string; kind: string } {
+  const decoded = jwt.verify(token, JWT_SECRET, {
+    issuer: process.env.JWT_ISSUER || 'https://api.traide.online',
+    audience: process.env.JWT_AUDIENCE || 'traide-platform',
+  }) as AuthContext & { tokenId: string; sessionId: string; kind: string };
+  if (decoded.kind !== 'refresh') {
+    throw new Error('INVALID_REFRESH_TOKEN');
+  }
+  return decoded;
+}
+
+export function signTwoFactorChallenge(ctx: AuthContext): string {
+  return jwt.sign({ ...ctx, kind: '2fa_challenge' }, JWT_SECRET, {
+    expiresIn: '5m',
+    issuer: process.env.JWT_ISSUER || 'https://api.traide.online',
+    audience: process.env.JWT_AUDIENCE || 'traide-platform',
+  });
+}
+
+export function verifyTwoFactorChallenge(token: string): AuthContext {
+  const decoded = jwt.verify(token, JWT_SECRET, {
+    issuer: process.env.JWT_ISSUER || 'https://api.traide.online',
+    audience: process.env.JWT_AUDIENCE || 'traide-platform',
+  }) as AuthContext & { kind: string };
+  if (decoded.kind !== '2fa_challenge') {
+    throw new Error('INVALID_CHALLENGE_TOKEN');
+  }
+  return decoded;
 }
 
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {

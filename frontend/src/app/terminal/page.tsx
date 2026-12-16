@@ -58,7 +58,7 @@ interface Order {
   id: string;
   symbol: string;
   side: 'BUY' | 'SELL';
-  orderType: 'MARKET' | 'LIMIT' | 'STOP';
+  orderType: 'MARKET' | 'LIMIT' | 'STOP' | 'STOP_LIMIT';
   volume: string;
   limitPrice?: string;
   stopPrice?: string;
@@ -102,6 +102,9 @@ export default function TraderTerminalPage() {
   const [candles, setCandles] = useState<Candle[]>([]);
   const [timeframe, setTimeframe] = useState('M5');
   const [showSma, setShowSma] = useState(true);
+  const [showEma, setShowEma] = useState(false);
+  const [showRsi, setShowRsi] = useState(false);
+  const [showMacd, setShowMacd] = useState(false);
   const [wsConnected, setWsConnected] = useState(false);
   const [staleMode, setStaleMode] = useState(false);
 
@@ -114,11 +117,14 @@ export default function TraderTerminalPage() {
 
   // Order ticket state
   const [side, setSide] = useState<'BUY' | 'SELL'>('BUY');
-  const [orderType, setOrderType] = useState<'MARKET' | 'LIMIT' | 'STOP'>('MARKET');
+  const [orderType, setOrderType] = useState<'MARKET' | 'LIMIT' | 'STOP' | 'STOP_LIMIT'>('MARKET');
+  const [timeInForce, setTimeInForce] = useState<'GTC' | 'IOC' | 'FOK' | 'DAY'>('GTC');
+  const [maxSlippagePoints, setMaxSlippagePoints] = useState('10');
   const [volume, setVolume] = useState('0.10');
   const [triggerPrice, setTriggerPrice] = useState('');
   const [stopLoss, setStopLoss] = useState('');
   const [takeProfit, setTakeProfit] = useState('');
+  const [previewInfo, setPreviewInfo] = useState<{ requiredMargin: string; freeMarginAfter: string; estimatedCommission: string } | null>(null);
   const [orderFeedback, setOrderFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -248,20 +254,21 @@ export default function TraderTerminalPage() {
     setOrderFeedback(null);
     try {
       const idempotencyKey = `ui_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      const res = await apiFetch<{ order_id: string; status: string }>('/v1/orders', {
+      const res = await apiFetch<{ order_id: string; status: string }>('/api/v1/orders', {
         method: 'POST',
         headers: { 'Idempotency-Key': idempotencyKey },
         body: JSON.stringify({
           account_id: summary.account.id,
-          instrument_id: selectedInst.id,
-          side,
-          order_type: orderType,
+          symbol: selectedInst.symbol,
+          side: side.toLowerCase(),
+          type: orderType.toLowerCase(),
           volume,
-          limit_price: orderType === 'LIMIT' ? triggerPrice : undefined,
-          stop_price: orderType === 'STOP' ? triggerPrice : undefined,
+          limit_price: orderType === 'LIMIT' || orderType === 'STOP_LIMIT' ? triggerPrice : undefined,
+          stop_price: orderType === 'STOP' || orderType === 'STOP_LIMIT' ? triggerPrice : undefined,
           stop_loss: stopLoss || undefined,
           take_profit: takeProfit || undefined,
-          execution_mode: 'DEMO',
+          time_in_force: timeInForce,
+          max_slippage_points: Number(maxSlippagePoints) || 10,
         }),
       });
       setOrderFeedback({ type: 'ok', msg: `Order ${res.order_id.slice(0, 12)} → ${res.status}` });
@@ -275,9 +282,45 @@ export default function TraderTerminalPage() {
     }
   }
 
-  async function handleClosePosition(posId: string) {
+  async function handlePreviewOrder() {
+    if (!selectedInst || !summary) return;
     try {
-      await apiFetch(`/v1/positions/${posId}/close`, { method: 'POST' });
+      const res = await apiFetch<{ valid: boolean; requiredMargin: string; freeMarginAfter: string; estimatedCommission: string }>(
+        '/api/v1/orders/preview',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            account_id: summary.account.id,
+            symbol: selectedInst.symbol,
+            side: side.toLowerCase(),
+            type: orderType.toLowerCase(),
+            volume,
+            limit_price: orderType === 'LIMIT' || orderType === 'STOP_LIMIT' ? triggerPrice : undefined,
+            stop_price: orderType === 'STOP' || orderType === 'STOP_LIMIT' ? triggerPrice : undefined,
+          }),
+        }
+      );
+      setPreviewInfo(res);
+    } catch (err) {
+      setOrderFeedback({ type: 'err', msg: (err as Error).message });
+    }
+  }
+
+  async function handleClosePosition(posId: string, partialVolume?: string) {
+    try {
+      await apiFetch(`/api/v1/positions/${posId}/close`, {
+        method: 'POST',
+        body: JSON.stringify(partialVolume ? { volume: partialVolume } : {}),
+      });
+      await loadAll();
+    } catch (err) {
+      setOrderFeedback({ type: 'err', msg: (err as Error).message });
+    }
+  }
+
+  async function handleCloseAllPositions() {
+    try {
+      await apiFetch('/api/v1/positions/close-all', { method: 'POST', body: JSON.stringify({}) });
       await loadAll();
     } catch (err) {
       setOrderFeedback({ type: 'err', msg: (err as Error).message });
@@ -531,6 +574,30 @@ export default function TraderTerminalPage() {
               >
                 SMA(14)
               </button>
+              <button
+                onClick={() => setShowEma(!showEma)}
+                className={`rounded px-2 py-0.5 text-xs font-medium border ${
+                  showEma ? 'border-amber-500/50 bg-amber-500/15 text-amber-300' : 'border-slate-700 text-slate-400'
+                }`}
+              >
+                EMA(20)
+              </button>
+              <button
+                onClick={() => { setShowRsi(!showRsi); if (!showRsi) setShowMacd(false); }}
+                className={`rounded px-2 py-0.5 text-xs font-medium border ${
+                  showRsi ? 'border-purple-500/50 bg-purple-500/15 text-purple-300' : 'border-slate-700 text-slate-400'
+                }`}
+              >
+                RSI
+              </button>
+              <button
+                onClick={() => { setShowMacd(!showMacd); if (!showMacd) setShowRsi(false); }}
+                className={`rounded px-2 py-0.5 text-xs font-medium border ${
+                  showMacd ? 'border-sky-500/50 bg-sky-500/15 text-sky-300' : 'border-slate-700 text-slate-400'
+                }`}
+              >
+                MACD
+              </button>
             </div>
           </div>
 
@@ -543,6 +610,9 @@ export default function TraderTerminalPage() {
               ask={selectedInst?.quote?.ask}
               precision={selectedInst?.pricePrecision ?? 5}
               showSma={showSma}
+              showEma={showEma}
+              showRsi={showRsi}
+              showMacd={showMacd}
             />
           </div>
 
@@ -639,16 +709,36 @@ export default function TraderTerminalPage() {
                             {p.stopLoss || '—'} / {p.takeProfit || '—'}
                           </td>
                           <td className="py-2 font-mono text-slate-400">${p.commissionPaid}</td>
-                          <td className="py-2 text-right">
+                          <td className="py-2 text-right space-x-1.5">
+                            {Number(p.volume) >= 0.02 && (
+                              <button
+                                onClick={() => handleClosePosition(p.id, (Number(p.volume) / 2).toFixed(2))}
+                                className="rounded bg-amber-500/20 px-2 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/30"
+                              >
+                                Close 50%
+                              </button>
+                            )}
                             <button
                               onClick={() => handleClosePosition(p.id)}
                               className="rounded bg-rose-500/20 px-2.5 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/30"
                             >
-                              Close Position
+                              Close
                             </button>
                           </td>
                         </tr>
                       ))
+                    )}
+                    {openPositions.length > 1 && (
+                      <tr>
+                        <td colSpan={7} className="pt-2 text-right">
+                          <button
+                            onClick={handleCloseAllPositions}
+                            className="rounded border border-rose-500/40 bg-rose-500/10 px-3 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/20"
+                          >
+                            Close All ({openPositions.length})
+                          </button>
+                        </td>
+                      </tr>
                     )}
                   </tbody>
                 </table>
@@ -804,19 +894,45 @@ export default function TraderTerminalPage() {
           </div>
 
           <form onSubmit={handleSubmitOrder} className="space-y-3 text-xs">
-            <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-[#131C31] p-1">
-              {(['MARKET', 'LIMIT', 'STOP'] as const).map((t) => (
+            <div className="grid grid-cols-4 gap-1 rounded-lg bg-[#131C31] p-1">
+              {(['MARKET', 'LIMIT', 'STOP', 'STOP_LIMIT'] as const).map((t) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => setOrderType(t)}
-                  className={`rounded-md py-1.5 text-[11px] font-semibold transition ${
+                  className={`rounded-md py-1.5 text-[10px] font-semibold transition ${
                     orderType === t ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  {t}
+                  {t === 'STOP_LIMIT' ? 'STP-LMT' : t}
                 </button>
               ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="mb-1 block text-slate-400">Time in Force</label>
+                <select
+                  value={timeInForce}
+                  onChange={(e) => setTimeInForce(e.target.value as 'GTC' | 'IOC' | 'FOK' | 'DAY')}
+                  className="w-full rounded-lg border border-slate-700 bg-[#131C31] px-2.5 py-1.5 font-mono text-white outline-none focus:border-emerald-500"
+                >
+                  <option value="GTC">GTC</option>
+                  <option value="IOC">IOC</option>
+                  <option value="FOK">FOK</option>
+                  <option value="DAY">DAY</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-400">Max Slippage (pts)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={maxSlippagePoints}
+                  onChange={(e) => setMaxSlippagePoints(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-[#131C31] px-2.5 py-1.5 font-mono text-white outline-none focus:border-emerald-500"
+                />
+              </div>
             </div>
 
             <div>
@@ -869,12 +985,31 @@ export default function TraderTerminalPage() {
             <div className="rounded-lg border border-slate-800 bg-[#0B111E] p-2.5 space-y-1 text-[11px]">
               <div className="flex justify-between">
                 <span className="text-slate-400">Est. Initial Margin</span>
-                <span className="font-mono font-semibold text-white">${estimatedMargin}</span>
+                <span className="font-mono font-semibold text-white">${previewInfo?.requiredMargin ?? estimatedMargin}</span>
               </div>
+              {previewInfo && (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Free Margin After</span>
+                    <span className="font-mono text-slate-200">${previewInfo.freeMarginAfter}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Est. Commission</span>
+                    <span className="font-mono text-slate-200">${previewInfo.estimatedCommission}</span>
+                  </div>
+                </>
+              )}
               <div className="flex justify-between">
                 <span className="text-slate-400">Source Type</span>
                 <span className="font-mono text-emerald-400">{selectedInst?.quote?.sourceType || 'SIMULATED'}</span>
               </div>
+              <button
+                type="button"
+                onClick={handlePreviewOrder}
+                className="mt-1 w-full rounded border border-slate-700 py-1 text-[10px] font-semibold text-cyan-300 hover:bg-slate-800"
+              >
+                Preview Margin & Cost
+              </button>
             </div>
 
             {orderFeedback && (

@@ -15,13 +15,17 @@ import type {
   OrderEvent,
   OrderType,
   Position,
+  PushDeviceToken,
   QuoteSnapshot,
   RiskProfile,
   Role,
+  SessionRecord,
   Side,
   Tenant,
+  TimeInForce,
   TradingAccount,
   User,
+  WsEventEnvelope,
 } from '../domain/types.js';
 
 export interface AccountSummary {
@@ -64,6 +68,11 @@ export class TradeCoreEngine {
   dealerExceptions: DealerException[] = [];
   auditEvents: AuditEvent[] = [];
   watchlists = new Map<string, string[]>(); // userId -> instrumentId[]
+  sessions = new Map<string, SessionRecord>();
+  refreshTokens = new Map<string, { sessionId: string; userId: string; tenantId: string; role: Role; email: string }>();
+  pushTokens: PushDeviceToken[] = [];
+  wsEvents: WsEventEnvelope[] = [];
+  wsSeq = 0;
   globalKillSwitch = false;
   staleMarketMode = false;
 
@@ -679,6 +688,8 @@ export class TradeCoreEngine {
     stopPrice?: string;
     stopLoss?: string;
     takeProfit?: string;
+    timeInForce?: TimeInForce;
+    maxSlippagePoints?: number;
     idempotencyKey: string;
   }): { order: Order; position?: Position; execution?: Execution } {
     const { tenantId, actorId, accountId, instrumentId, side, orderType, volume, idempotencyKey } = params;
@@ -772,6 +783,8 @@ export class TradeCoreEngine {
       stopPrice: params.stopPrice,
       stopLoss: params.stopLoss,
       takeProfit: params.takeProfit,
+      timeInForce: params.timeInForce ?? 'GTC',
+      maxSlippagePoints: params.maxSlippagePoints,
       status,
       executionMode: 'DEMO',
       createdAt: now,
@@ -917,7 +930,7 @@ export class TradeCoreEngine {
     return order;
   }
 
-  closePosition(tenantId: string, actorId: string, positionId: string): { position: Position; realizedPnl: string } {
+  closePosition(tenantId: string, actorId: string, positionId: string, closeVolume?: string): { position: Position; realizedPnl: string } {
     const pos = this.positions.get(positionId);
     if (!pos || pos.tenantId !== tenantId || pos.status !== 'OPEN') {
       throw new Error('POSITION_NOT_FOUND');
@@ -925,11 +938,25 @@ export class TradeCoreEngine {
     const inst = this.instruments.get(pos.instrumentId)!;
     const quote = this.quotes.get(pos.instrumentId)!;
     const closePrice = pos.side === 'BUY' ? quote.bid : quote.ask;
-    const realizedPnl = calculateUnrealizedPnl(pos.side, pos.openPrice, quote.bid, quote.ask, pos.volume, inst.contractSize);
 
-    pos.status = 'CLOSED';
-    pos.realizedPnl = realizedPnl;
-    pos.closedAt = new Date().toISOString();
+    const totalVol = d(pos.volume);
+    const volToClose = closeVolume ? d(closeVolume) : totalVol;
+    if (volToClose.lte(0) || volToClose.gt(totalVol)) {
+      throw new Error('INVALID_CLOSE_VOLUME');
+    }
+
+    const isPartial = volToClose.lt(totalVol);
+    const volStr = volToClose.toFixed(inst.volumePrecision);
+    const realizedPnl = calculateUnrealizedPnl(pos.side, pos.openPrice, quote.bid, quote.ask, volStr, inst.contractSize);
+
+    if (isPartial) {
+      pos.volume = totalVol.minus(volToClose).toFixed(inst.volumePrecision);
+      pos.realizedPnl = d(pos.realizedPnl).plus(d(realizedPnl)).toFixed(2);
+    } else {
+      pos.status = 'CLOSED';
+      pos.realizedPnl = d(pos.realizedPnl).plus(d(realizedPnl)).toFixed(2);
+      pos.closedAt = new Date().toISOString();
+    }
 
     const pnlDec = d(realizedPnl);
     if (!pnlDec.eq(0)) {
@@ -938,9 +965,9 @@ export class TradeCoreEngine {
       this.postJournal({
         tenantId,
         tradingAccountId: pos.accountId,
-        idempotencyKey: `close_pnl_${pos.id}`,
-        sourceEvent: 'position.closed',
-        description: `Realized P&L on ${pos.symbol} (${pos.side} ${pos.volume} @ ${closePrice})`,
+        idempotencyKey: `close_pnl_${pos.id}_${uuid()}`,
+        sourceEvent: isPartial ? 'position.partially_closed' : 'position.closed',
+        description: `Realized P&L on ${pos.symbol} (${pos.side} ${volStr} @ ${closePrice})`,
         actorId,
         correlationId: `corr_${uuid()}`,
         currency: 'USD',
@@ -957,6 +984,185 @@ export class TradeCoreEngine {
     }
 
     return { position: pos, realizedPnl };
+  }
+
+  closeAllPositions(tenantId: string, actorId: string, accountId?: string): Array<{ position: Position; realizedPnl: string }> {
+    const results: Array<{ position: Position; realizedPnl: string }> = [];
+    for (const pos of this.positions.values()) {
+      if (pos.tenantId === tenantId && pos.status === 'OPEN' && (!accountId || pos.accountId === accountId)) {
+        results.push(this.closePosition(tenantId, actorId, pos.id));
+      }
+    }
+    return results;
+  }
+
+  previewOrder(params: {
+    tenantId: string;
+    accountId: string;
+    instrumentId: string;
+    side: Side;
+    orderType: OrderType;
+    volume: string;
+    limitPrice?: string;
+    stopPrice?: string;
+  }) {
+    const { tenantId, accountId, instrumentId, side, orderType, volume } = params;
+    const acct = this.accounts.get(accountId);
+    const inst = this.instruments.get(instrumentId);
+    const quote = this.quotes.get(instrumentId);
+    if (!acct || acct.tenantId !== tenantId || !inst || !quote) {
+      return { valid: false, reason: 'INVALID_ACCOUNT_OR_INSTRUMENT' };
+    }
+    const volCheck = validateVolume(volume, inst.minVolume, inst.maxVolume, inst.volumeStep);
+    if (!volCheck.valid) {
+      return { valid: false, code: volCheck.code, reason: volCheck.message };
+    }
+    const refPrice =
+      orderType === 'MARKET'
+        ? side === 'BUY'
+          ? quote.ask
+          : quote.bid
+        : params.limitPrice ?? params.stopPrice ?? (side === 'BUY' ? quote.ask : quote.bid);
+
+    const summary = this.getAccountSummary(tenantId, accountId);
+    const requiredMargin = calculateRequiredMargin(volume, inst.contractSize, refPrice, acct.leverage);
+    const freeMarginAfter = d(summary.freeMargin).minus(d(requiredMargin)).toFixed(2);
+    const brokerCfg = this.brokerConfigs.get(tenantId);
+    const commPerLot = brokerCfg ? brokerCfg.commissionPerLot : '3.50';
+    const estimatedCommission = d(volume).mul(d(commPerLot)).toFixed(2);
+    const spreadCost = d(quote.ask).minus(d(quote.bid)).mul(d(volume)).mul(d(inst.contractSize)).toFixed(2);
+
+    return {
+      valid: d(requiredMargin).lte(d(summary.freeMargin)) && !quote.stale && !this.staleMarketMode,
+      symbol: inst.symbol,
+      referencePrice: refPrice,
+      requiredMargin,
+      freeMarginAfter,
+      estimatedCommission,
+      estimatedSpreadCost: spreadCost,
+      leverage: acct.leverage,
+      stale: quote.stale || this.staleMarketMode,
+    };
+  }
+
+  modifyOrder(
+    tenantId: string,
+    actorId: string,
+    orderId: string,
+    updates: { limitPrice?: string; stopPrice?: string; stopLoss?: string; takeProfit?: string; volume?: string }
+  ): Order {
+    const order = this.orders.get(orderId);
+    if (!order || order.tenantId !== tenantId) {
+      throw new Error('ORDER_NOT_FOUND');
+    }
+    if (!['ACKNOWLEDGED', 'PARTIALLY_FILLED'].includes(order.status)) {
+      throw new Error('ORDER_NOT_MODIFIABLE');
+    }
+    if (updates.limitPrice !== undefined) order.limitPrice = updates.limitPrice;
+    if (updates.stopPrice !== undefined) order.stopPrice = updates.stopPrice;
+    if (updates.stopLoss !== undefined) order.stopLoss = updates.stopLoss;
+    if (updates.takeProfit !== undefined) order.takeProfit = updates.takeProfit;
+    if (updates.volume !== undefined) order.volume = updates.volume;
+    order.updatedAt = new Date().toISOString();
+    this.recordAudit(tenantId, actorId, 'ORDER_MODIFIED', 'order', order.id);
+    return order;
+  }
+
+  createSession(params: { userId: string; tenantId: string; deviceName: string; platform: string; ipAddress: string; role: Role; email: string }): { session: SessionRecord; refreshTokenId: string } {
+    const now = new Date().toISOString();
+    const sessionId = `sess_${uuid()}`;
+    const refreshTokenId = `rt_${uuid()}`;
+    const session: SessionRecord = {
+      id: sessionId,
+      userId: params.userId,
+      tenantId: params.tenantId,
+      deviceName: params.deviceName,
+      platform: params.platform,
+      ipAddress: params.ipAddress,
+      refreshTokenId,
+      createdAt: now,
+      lastSeenAt: now,
+    };
+    this.sessions.set(sessionId, session);
+    this.refreshTokens.set(refreshTokenId, {
+      sessionId,
+      userId: params.userId,
+      tenantId: params.tenantId,
+      role: params.role,
+      email: params.email,
+    });
+    return { session, refreshTokenId };
+  }
+
+  revokeSession(userId: string, sessionId: string): boolean {
+    const session = this.sessions.get(sessionId);
+    if (!session || session.userId !== userId) return false;
+    session.revokedAt = new Date().toISOString();
+    this.refreshTokens.delete(session.refreshTokenId);
+    return true;
+  }
+
+  registerPushToken(userId: string, tenantId: string, token: string, platform: 'ios' | 'android' | 'desktop' | 'web'): PushDeviceToken {
+    const record: PushDeviceToken = {
+      id: `push_${uuid()}`,
+      userId,
+      tenantId,
+      token,
+      platform,
+      createdAt: new Date().toISOString(),
+    };
+    this.pushTokens.push(record);
+    return record;
+  }
+
+  recordWsEvent(tenantId: string, type: string, data: unknown): WsEventEnvelope {
+    this.wsSeq += 1;
+    const env: WsEventEnvelope = {
+      type,
+      seq: this.wsSeq,
+      ts: new Date().toISOString(),
+      tenantId,
+      data,
+    };
+    this.wsEvents.push(env);
+    if (this.wsEvents.length > 1000) {
+      this.wsEvents.shift();
+    }
+    return env;
+  }
+
+  getReconciliationSummary(tenantId: string) {
+    const tenantOrders = Array.from(this.orders.values()).filter((o) => o.tenantId === tenantId);
+    const tenantExecutions = this.executions.filter((e) => e.tenantId === tenantId);
+    const tenantPositions = Array.from(this.positions.values()).filter((p) => p.tenantId === tenantId);
+    const tenantJournals = this.journalEntries.filter((j) => j.tenantId === tenantId);
+
+    let unbalancedJournals = 0;
+    for (const j of tenantJournals) {
+      try {
+        validateBalancedJournal(j.lines);
+      } catch {
+        unbalancedJournals += 1;
+      }
+    }
+
+    const totalCommission = tenantExecutions.reduce((acc, e) => acc.plus(d(e.commission)), d(0)).toFixed(2);
+    const realizedPnlTotal = tenantPositions.reduce((acc, p) => acc.plus(d(p.realizedPnl)), d(0)).toFixed(2);
+
+    return {
+      tenantId,
+      generatedAt: new Date().toISOString(),
+      ordersCount: tenantOrders.length,
+      filledOrdersCount: tenantOrders.filter((o) => o.status === 'FILLED').length,
+      executionsCount: tenantExecutions.length,
+      openPositionsCount: tenantPositions.filter((p) => p.status === 'OPEN').length,
+      closedPositionsCount: tenantPositions.filter((p) => p.status === 'CLOSED').length,
+      journalEntriesCount: tenantJournals.length,
+      unbalancedJournals,
+      totalCommission,
+      realizedPnlTotal,
+      status: unbalancedJournals === 0 ? 'MATCHED' : 'DISCREPANCY',
+    };
   }
 
   tickMarketSimulator(): QuoteSnapshot[] {

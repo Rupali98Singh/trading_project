@@ -7,8 +7,9 @@ import { TradeCoreEngine } from './store/tradeCore.js';
 import { AiCopilotService } from './ai/copilot.js';
 import { requireAuth, requireRole, requestIdMiddleware, signAccessToken } from './middleware/auth.js';
 import { d } from './domain/financial.js';
+import { createApiV1Router, type WsEventBroadcaster } from './routes/apiV1.js';
 
-export function createApp(core = new TradeCoreEngine()) {
+export function createApp(core = new TradeCoreEngine(), broadcastEvent?: WsEventBroadcaster) {
   const app = express();
   const ai = new AiCopilotService(core);
 
@@ -627,6 +628,9 @@ export function createApp(core = new TradeCoreEngine()) {
     const events = core.auditEvents.filter((e) => role === 'SUPER_ADMIN' || e.tenantId === tenantId);
     res.json({ events });
   });
+
+  // Public, versioned, mobile-ready API (/api/v1)
+  app.use('/api/v1', createApiV1Router(core, broadcastEvent));
 
   return { app, core };
 }

@@ -1,0 +1,173 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TrAIde.Online Forex Trading API",
+    "version": "1.2.0",
+    "description": "API-first public contract for Tauri desktop terminal, web admin panel, and future mobile clients (SIMULATED / DEMO mode)."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:4000/api/v1",
+      "description": "Local Development Gateway"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "summary": "Authenticate user and issue access & rotating refresh tokens",
+        "security": [],
+        "responses": { "200": { "description": "Authenticated or 2FA challenge" } }
+      }
+    },
+    "/auth/2fa": {
+      "post": {
+        "summary": "Complete 2FA challenge with OTP code",
+        "security": [],
+        "responses": { "200": { "description": "Tokens issued" } }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "summary": "Rotate refresh token and issue new access token",
+        "security": [],
+        "responses": { "200": { "description": "New token pair" } }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "Revoke current or specified device session",
+        "responses": { "200": { "description": "Logged out" } }
+      }
+    },
+    "/me": {
+      "get": {
+        "summary": "Get authenticated user profile and default trading account",
+        "responses": { "200": { "description": "Profile response" } }
+      }
+    },
+    "/sessions": {
+      "get": {
+        "summary": "List active and revoked device sessions",
+        "responses": { "200": { "description": "Session list" } }
+      }
+    },
+    "/sessions/{id}": {
+      "delete": {
+        "summary": "Remote logout / revoke a specific device session",
+        "responses": { "200": { "description": "Session revoked" } }
+      }
+    },
+    "/instruments": {
+      "get": {
+        "summary": "List enabled trading instruments",
+        "responses": { "200": { "description": "Instrument list" } }
+      }
+    },
+    "/quotes": {
+      "get": {
+        "summary": "Get latest quotes (optional ?symbols=EURUSD,GBPUSD)",
+        "responses": { "200": { "description": "Quote snapshots" } }
+      }
+    },
+    "/candles": {
+      "get": {
+        "summary": "Get OHLCV candles for symbol and timeframe",
+        "responses": { "200": { "description": "Candle array" } }
+      }
+    },
+    "/orders/preview": {
+      "post": {
+        "summary": "Server-side margin and cost preview without placing an order",
+        "responses": { "200": { "description": "Margin and commission preview" } }
+      }
+    },
+    "/orders": {
+      "get": {
+        "summary": "List orders for authenticated tenant",
+        "responses": { "200": { "description": "Order list" } }
+      },
+      "post": {
+        "summary": "Place order (requires Idempotency-Key header, returns 202 Accepted)",
+        "responses": { "202": { "description": "Order accepted" } }
+      }
+    },
+    "/orders/{id}": {
+      "get": {
+        "summary": "Get order by ID",
+        "responses": { "200": { "description": "Order details" } }
+      },
+      "patch": {
+        "summary": "Modify pending order price, SL/TP, or volume",
+        "responses": { "200": { "description": "Order modified" } }
+      },
+      "delete": {
+        "summary": "Cancel pending order",
+        "responses": { "200": { "description": "Order cancelled" } }
+      }
+    },
+    "/positions": {
+      "get": {
+        "summary": "List open/closed positions with live quote context",
+        "responses": { "200": { "description": "Positions list" } }
+      }
+    },
+    "/positions/{id}": {
+      "patch": {
+        "summary": "Update stop_loss and take_profit on open position",
+        "responses": { "200": { "description": "Position updated" } }
+      }
+    },
+    "/positions/{id}/close": {
+      "post": {
+        "summary": "Close position (full or partial via optional { volume })",
+        "responses": { "200": { "description": "Position closed/partially closed" } }
+      }
+    },
+    "/positions/close-all": {
+      "post": {
+        "summary": "Close all open positions",
+        "responses": { "200": { "description": "All positions closed" } }
+      }
+    },
+    "/account": {
+      "get": {
+        "summary": "Get account balance, equity, margin, and open P&L",
+        "responses": { "200": { "description": "Account summary" } }
+      }
+    },
+    "/history": {
+      "get": {
+        "summary": "Get order, execution, and closed position history",
+        "responses": { "200": { "description": "Trading history" } }
+      }
+    },
+    "/statements": {
+      "get": {
+        "summary": "Download trading statement (?format=csv or json)",
+        "responses": { "200": { "description": "Statement export" } }
+      }
+    },
+    "/devices/push-token": {
+      "post": {
+        "summary": "Register mobile/desktop push notification token",
+        "responses": { "201": { "description": "Device registered" } }
+      }
+    },
+    "/reconciliation": {
+      "get": {
+        "summary": "Admin daily reconciliation summary",
+        "responses": { "200": { "description": "Reconciliation report" } }
+      }
+    }
+  }
+}

@@ -36,6 +36,7 @@ export default function AdminDashboardPage() {
   const [instruments, setInstruments] = useState<Array<{ id: string; symbol: string; assetClass: string; enabled: boolean }>>([]);
   const [blotter, setBlotter] = useState<{ orders: Array<{ id: string; symbol: string; side: string; orderType: string; volume: string; status: string; correlationId: string }>; exceptions: Array<{ id: string; type: string; message: string; status: string }> }>({ orders: [], exceptions: [] });
   const [riskData, setRiskData] = useState<{ exposure: Array<{ symbol: string; buyLots: string; sellLots: string; netLots: string }>; globalKillSwitch: boolean; staleMarketMode: boolean; riskProfile?: { killSwitchActive: boolean; maxOrderVolume: string } } | null>(null);
+  const [reconciliation, setReconciliation] = useState<{ ordersCount: number; executionsCount: number; openPositionsCount: number; unbalancedJournals: number; totalCommission: string; realizedPnlTotal: string; status: string } | null>(null);
   const [partnerData, setPartnerData] = useState<{ referralCode: string; referralLink: string; attributedClientsCount: number; totalVolumeLots: string; earnedCommissionUsd: string; clients: Array<{ accountNumber: string; status: string }> } | null>(null);
   const [auditEvents, setAuditEvents] = useState<Array<{ id: string; action: string; resourceType: string; resourceId: string; reason?: string; occurredAt: string }>>([]);
 
@@ -67,12 +68,14 @@ export default function AdminDashboardPage() {
         setInstruments(instRes.instruments);
       }
       if (['DEALER', 'BROKER_ADMIN', 'RISK_MANAGER', 'SUPER_ADMIN'].includes(role)) {
-        const [bRes, rRes] = await Promise.all([
+        const [bRes, rRes, recRes] = await Promise.all([
           adminFetch<typeof blotter>('/v1/dealer/blotter'),
           adminFetch<NonNullable<typeof riskData>>('/v1/risk/exposure'),
+          adminFetch<NonNullable<typeof reconciliation>>('/api/v1/reconciliation'),
         ]);
         setBlotter(bRes);
         setRiskData(rRes);
+        setReconciliation(recRes);
       }
       if (['PARTNER', 'BROKER_ADMIN', 'SUPER_ADMIN'].includes(role)) {
         const pRes = await adminFetch<NonNullable<typeof partnerData>>('/v1/partner/summary');
@@ -502,6 +505,25 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
+            {reconciliation && (
+              <div className="rounded-xl border border-slate-800 bg-[#0E1525] p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="text-sm font-semibold text-white">Daily Reconciliation Summary</span>
+                  <span className={`rounded px-2 py-0.5 text-xs font-bold ${reconciliation.status === 'MATCHED' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`}>
+                    {reconciliation.status}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-6">
+                  <div><div className="text-slate-400">Orders</div><div className="font-mono text-white">{reconciliation.ordersCount}</div></div>
+                  <div><div className="text-slate-400">Executions</div><div className="font-mono text-white">{reconciliation.executionsCount}</div></div>
+                  <div><div className="text-slate-400">Open Pos</div><div className="font-mono text-white">{reconciliation.openPositionsCount}</div></div>
+                  <div><div className="text-slate-400">Unbalanced</div><div className="font-mono text-white">{reconciliation.unbalancedJournals}</div></div>
+                  <div><div className="text-slate-400">Commission</div><div className="font-mono text-white">${reconciliation.totalCommission}</div></div>
+                  <div><div className="text-slate-400">Realized P&L</div><div className="font-mono text-white">${reconciliation.realizedPnlTotal}</div></div>
+                </div>
+              </div>
+            )}
+
             <div className="rounded-xl border border-slate-800 bg-[#0E1525] p-4">
               <h2 className="mb-3 text-sm font-semibold">Live Demo Order Blotter</h2>
               <table className="w-full text-left text-xs tabular-nums">
@@ -581,6 +603,25 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
             </div>
+
+            {reconciliation && (
+              <div className="rounded-xl border border-slate-800 bg-[#0E1525] p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="text-sm font-semibold text-white">Daily Reconciliation Summary</span>
+                  <span className={`rounded px-2 py-0.5 text-xs font-bold ${reconciliation.status === 'MATCHED' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`}>
+                    {reconciliation.status}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-6">
+                  <div><div className="text-slate-400">Orders</div><div className="font-mono text-white">{reconciliation.ordersCount}</div></div>
+                  <div><div className="text-slate-400">Executions</div><div className="font-mono text-white">{reconciliation.executionsCount}</div></div>
+                  <div><div className="text-slate-400">Open Pos</div><div className="font-mono text-white">{reconciliation.openPositionsCount}</div></div>
+                  <div><div className="text-slate-400">Unbalanced</div><div className="font-mono text-white">{reconciliation.unbalancedJournals}</div></div>
+                  <div><div className="text-slate-400">Commission</div><div className="font-mono text-white">${reconciliation.totalCommission}</div></div>
+                  <div><div className="text-slate-400">Realized P&L</div><div className="font-mono text-white">${reconciliation.realizedPnlTotal}</div></div>
+                </div>
+              </div>
+            )}
 
             <div className="rounded-xl border border-slate-800 bg-[#0E1525] p-4">
               <h2 className="mb-3 text-sm font-semibold">Net Exposure by Instrument</h2>
