@@ -4,10 +4,10 @@
   "version": "1.2.0",
   "identifier": "online.traide.terminal",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "npm --prefix ../../frontend run dev",
     "devUrl": "http://localhost:3000",
-    "beforeBuildCommand": "npm run build",
-    "frontendDist": "../.next"
+    "beforeBuildCommand": "npm --prefix ../../frontend run build",
+    "frontendDist": "../../frontend/.next"
   },
   "app": {
     "windows": [
